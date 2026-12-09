@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VR Video Library</title>
+<style>
+  :root{
+    --bg:#141414;
+    --panel:#1d1d1d;
+    --panel2:#252525;
+    --hover:#2e2e2e;
+    --line:#343434;
+    --text:#dcdcdc;
+    --dim:#8c8c8c;
+    --accent:#ff8c1a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg);color:var(--text);
+    font:13px/1.45 "Segoe UI",Tahoma,Arial,sans-serif;
+    overflow:hidden;
+  }
+  button{
+    font:inherit;color:var(--text);background:var(--panel2);
+    border:1px solid var(--line);border-radius:3px;
+    padding:5px 11px;cursor:pointer;
+  }
+  button:hover{background:var(--hover);border-color:#454545}
+  button:active{background:#191919}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#1a1a1a;font-weight:600}
+  button.primary:hover{background:#ffa041}
+  select{
+    font:inherit;color:var(--text);background:var(--panel2);
+    border:1px solid var(--line);border-radius:3px;padding:4px 6px;
+  }
+  .hidden{display:none !important}
+
+  /* ---------------- layout ---------------- */
+  #app{height:100%;display:flex;flex-direction:column}
+  .topbar{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;
+    padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);
+  }
+  .topbar .spacer{flex:1}
+  .rootpath{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+  .seg{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:5px 12px;background:var(--panel2)}
+  .seg button.on{background:var(--accent);color:#1a1a1a;font-weight:600}
+  .chk{display:flex;align-items:center;gap:6px;color:var(--dim);cursor:pointer;user-select:none}
+  .chk input{accent-color:var(--accent)}
+
+  .main{flex:1;display:flex;min-height:0}
+  .tree{
+    flex:0 0 290px;overflow:auto;background:var(--panel);
+    border-right:1px solid var(--line);padding:6px 0;
+  }
+  .tree ul{list-style:none;margin:0;padding:0}
+  .trow{
+    display:flex;align-items:center;gap:5px;padding:3px 8px 3px 4px;
+    cursor:pointer;white-space:nowrap;user-select:none;
+  }
+  .trow:hover{background:var(--hover)}
+  .trow.sel{background:#3a2a12;box-shadow:inset 2px 0 0 var(--accent)}
+  .twisty{
+    width:14px;flex:0 0 14px;text-align:center;color:var(--dim);
+    font-size:10px;transition:transform .12s;
+  }
+  .twisty.open{transform:rotate(90deg)}
+  .twisty.leaf{visibility:hidden}
+  .tname{overflow:hidden;text-overflow:ellipsis}
+  .tcount{color:var(--dim);font-size:11px;margin-left:auto;padding-left:8px}
+
+  .content{flex:1;overflow:auto;position:relative}
+  .crumb{
+    position:sticky;top:0;z-index:2;background:var(--bg);
+    padding:8px 14px;border-bottom:1px solid var(--line);
+    color:var(--dim);display:flex;gap:10px;align-items:baseline;
+  }
+  .crumb b{color:var(--text);font-weight:600}
+
+  /* list view */
+  .lhead,.lrow{
+    display:grid;grid-template-columns:28px 1fr 96px 86px 74px;
+    gap:10px;align-items:center;padding:5px 14px;
+  }
+  .lhead{color:var(--dim);border-bottom:1px solid var(--line);font-size:12px;position:sticky;top:37px;background:var(--bg);z-index:1}
+  .lrow{cursor:default;border-bottom:1px solid #202020}
+  .lrow:hover{background:var(--panel)}
+  .lrow.sel{background:#3a2a12}
+  .lrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .num{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+  .ico{color:var(--accent);font-size:14px;text-align:center}
+  .tag{
+    font-size:10px;letter-spacing:.3px;background:#33240f;color:var(--accent);
+    border:1px solid #553a14;border-radius:3px;padding:0 4px;justify-self:start;
+  }
+  .tag.flat{background:#222;color:var(--dim);border-color:#333}
+
+  /* grid view */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;padding:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden;cursor:default}
+  .card:hover{border-color:#4a4a4a;background:var(--panel2)}
+  .card.sel{border-color:var(--accent)}
+  .thumb{
+    position:relative;width:100%;aspect-ratio:16/9;background:#0b0b0b;
+    display:flex;align-items:center;justify-content:center;color:#3a3a3a;font-size:28px;
+  }
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .dur{
+    position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.78);
+    padding:1px 5px;border-radius:2px;font-size:11px;color:#eee;
+  }
+  .thumb .tag{position:absolute;left:5px;top:5px}
+  .cmeta{padding:7px 9px}
+  .cmeta .nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cmeta .sub{color:var(--dim);font-size:11px;margin-top:2px}
+
+  .empty{padding:40px 20px;text-align:center;color:var(--dim)}
+  .empty h2{color:var(--text);font-size:16px;font-weight:600;margin:0 0 8px}
+  .empty p{margin:4px 0}
+
+  /* ---------------- player ---------------- */
+  #player{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;z-index:10}
+  .pbar{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;
+    padding:7px 12px;background:var(--panel);border-bottom:1px solid var(--line);
+  }
+  .ptitle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pbar label{color:var(--dim)}
+  .stage{flex:1;position:relative;background:#000;overflow:hidden;outline:none}
+  .stage video.flatv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  .stage video.srconly{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+  .stage canvas{position:absolute;inset:0;display:block;cursor:grab}
+  .stage canvas.drag{cursor:grabbing}
+
+  .controls{
+    position:absolute;left:0;right:0;bottom:0;z-index:5;
+    display:flex;align-items:center;gap:9px;padding:9px 12px;
+    background:linear-gradient(to top,rgba(0,0,0,.92),rgba(0,0,0,.55) 60%,rgba(0,0,0,0));
+    transition:opacity .2s;
+  }
+  .controls.idle{opacity:0;pointer-events:none}
+  .controls button{background:transparent;border:0;padding:3px 7px;font-size:16px;line-height:1}
+  .controls button:hover{background:rgba(255,255,255,.12);border-radius:3px}
+  .tlabel{color:#ddd;font-size:12px;font-variant-numeric:tabular-nums;min-width:46px;text-align:center}
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:16px;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;background:#5a5a5a;border-radius:2px}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:12px;height:12px;border-radius:50%;
+    background:var(--accent);margin-top:-4px;
+  }
+  #seek{flex:1}
+  #vol{width:88px}
+
+  .osd{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;
+    background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.18);border-radius:5px;
+    padding:12px 22px;font-size:24px;color:#fff;pointer-events:none;
+    opacity:0;transition:opacity .18s;
+  }
+  .osd.show{opacity:1}
+  .note{
+    position:absolute;left:12px;top:12px;z-index:6;max-width:60%;
+    background:rgba(120,30,30,.9);border:1px solid #a04040;border-radius:4px;
+    padding:8px 12px;color:#fff;font-size:12px;
+  }
+  .scanning{
+    position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .scanbox{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:22px 34px;text-align:center}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="topbar">
+    <button id="btnPick" class="primary">📁 Select Folder</button>
+    <span class="rootpath" id="rootPath">No folder selected</span>
+    <span class="spacer"></span>
+    <label class="chk" title="Show videos from sub-folders too"><input type="checkbox" id="chkRec" checked> Include subfolders</label>
+    <div class="seg">
+      <button id="btnList" class="on">☰ List</button>
+      <button id="btnGrid">▦ Grid</button>
+    </div>
+  </div>
+  <div class="main">
+    <div class="tree" id="tree"></div>
+    <div class="content" id="content">
+      <div class="empty">
+        <h2>Local video library</h2>
+        <p>Pick a folder — it is scanned recursively for <b>.mp4 .mkv .webm .mov .m4v</b>.</p>
+        <p>Double-click a video to play. 360 / 180 / VR clips are detected automatically.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="player" class="hidden">
+  <div class="pbar">
+    <button id="btnBack">← Back</button>
+    <span class="ptitle" id="pTitle"></span>
+    <label for="modeSel">Mode</label>
+    <select id="modeSel"></select>
+  </div>
+  <div class="stage" id="stage" tabindex="0">
+    <video id="video" class="flatv" playsinline></video>
+    <div class="osd" id="osd"></div>
+    <div class="controls" id="controls">
+      <button id="btnPlay" title="Play/Pause (Space)">▶</button>
+      <span class="tlabel" id="tCur">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1">
+      <span class="tlabel" id="tDur">0:00</span>
+      <button id="btnMute" title="Mute (M)">🔊</button>
+      <input type="range" id="vol" min="0" max="100" value="100" step="1">
+      <button id="btnFs" title="Fullscreen (F)">⛶</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+        onerror="window.__threeFailed=true"></script>
+<script>
+/* =======================================================================
+   VR Video Library — single file, no build step.
+   ======================================================================= */
+
+const VIDEO_EXT = ['mp4','mkv','webm','mov','m4v'];
+const MODES = [
+  ['flat',    'Flat'],
+  ['360mono', '360 Mono'],
+  ['360sbs',  '360 SBS'],
+  ['360tb',   '360 Top-Bottom'],
+  ['180sbs',  '180 SBS'],
+  ['180mono', '180 Mono']
+];
+const MODE_LABEL = Object.fromEntries(MODES);
+
+/* ---------- tiny helpers ---------- */
+const $  = s => document.querySelector(s);
+const ce = (tag, cls, txt) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+};
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+function fmtSize(b){
+  if (b == null) return '—';
+  const u = ['B','KB','MB','GB','TB'];
+  let i = 0, n = b;
+  while (n >= 1024 && i < u.length - 1){ n /= 1024; i++; }
+  return (i === 0 ? n : n.toFixed(n < 10 ? 2 : 1)) + ' ' + u[i];
+}
+function fmtTime(s){
+  if (s == null || !isFinite(s)) return '--:--';
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  const p = n => String(n).padStart(2, '0');
+  return (h ? h + ':' + p(m) : m) + ':' + p(x);
+}
+function extOf(name){
+  const i = name.lastIndexOf('.');
+  return i < 0 ? '' : name.slice(i + 1).toLowerCase();
+}
+const isVideoFile = name => VIDEO_EXT.includes(extOf(name));
+
+/* =======================================================================
+   1. PLAYBACK MODE DETECTION
+   ======================================================================= */
+function detectMode(name, w, h){
+  const n = name.toLowerCase();
+  // short tokens need boundaries so "colour.mp4" isn't read as "ou"
+  const word = k => new RegExp('(^|[^a-z0-9])' + k + '([^a-z0-9]|$)').test(n);
+  const has360 = n.includes('360');
+  const has180 = n.includes('180');
+  const hasVR  = word('vr');
+  const sbsHint = n.includes('sbs') || word('lr') || word('3dh');
+  const tbHint  = word('tb') || word('ou') || word('3dv');
+
+  const ar = (w && h) ? w / h : 16 / 9;
+  const near = (v, t, tol) => Math.abs(v - t) <= tol;
+
+  // 4:1 — a side-by-side pair of equirect eyes
+  if (ar >= 3.2) return has180 ? '180sbs' : '360sbs';
+
+  // about 2:1
+  if (near(ar, 2, 0.15)){
+    if (sbsHint || has180) return '180sbs';
+    if (tbHint) return '360tb';
+    return '360mono';
+  }
+
+  // about 1:1
+  if (near(ar, 1, 0.12)){
+    if (has180 && !tbHint && !sbsHint) return '180mono';
+    return '360tb';
+  }
+
+  // odd ratio but the name is explicit about it
+  if (has360 || hasVR) return sbsHint ? '360sbs' : tbHint ? '360tb' : '360mono';
+  if (has180) return sbsHint ? '180sbs' : '180mono';
+
+  // 16:9, 4:3, 2.39:1 … normal flat video
+  return 'flat';
+}
+const isVRMode = m => m && m !== 'flat';
+
+/* per-file manual override */
+const ovKey = v => 'vrlib:mode:' + v.path + ':' + (v.size || 0);
+const getOverride = v => { try { return localStorage.getItem(ovKey(v)); } catch(e){ return null; } };
+const setOverride = (v, m) => { try { localStorage.setItem(ovKey(v), m); } catch(e){} };
+
+/* =======================================================================
+   2. FOLDER SCANNING
+   ======================================================================= */
+let treeRoot = null;
+let selNode  = null;
+let viewMode = 'list';
+let recursive = true;
+let shownVideos = [];
+let selVideo = null;
+let nextId = 1;
+const byId = new Map();
+
+function mkNode(name, path, parent){
+  return { name, path, parent, dirs: [], videos: [], expanded: !parent, total: 0 };
+}
+function mkVideo(name, path, size, file, handle){
+  const v = { id: 'v' + (nextId++), name, path, size, file, handle,
+              duration: null, w: 0, h: 0, thumb: null, probed: false, probing: false, failed: false };
+  byId.set(v.id, v);
+  return v;
+}
+
+function showScanning(txt){
+  let s = $('#scanOverlay');
+  if (!s){
+    s = ce('div','scanning'); s.id = 'scanOverlay';
+    const b = ce('div','scanbox'); b.id = 'scanBox';
+    s.appendChild(b); document.body.appendChild(s);
+  }
+  $('#scanBox').textContent = txt;
+}
+const hideScanning = () => { const s = $('#scanOverlay'); if (s) s.remove(); };
+
+async function pickFolder(){
+  if (window.showDirectoryPicker){
+    let dir;
+    try {
+      dir = await window.showDirectoryPicker({ mode:'read', id:'vrlib' });
+    } catch(e){
+      if (e && e.name === 'AbortError') return;          // user cancelled the dialog
+      $('#fileFallback').click();                        // blocked here — use the upload fallback
+      return;
+    }
+    showScanning('Scanning…');
+    let count = 0;
+    const bump = () => { if (++count % 20 === 0) showScanning('Scanning… ' + count + ' videos'); };
+    try {
+      const root = await scanHandle(dir, dir.name, null, bump, 0);
+      finishScan(root, dir.name);
+    } catch(e){
+      hideScanning();
+      alert('Could not read that folder:\n' + e.message);
+    }
+  } else {
+    $('#fileFallback').click();
+  }
+}
+
+async function scanHandle(dirHandle, path, parent, bump, depth){
+  const node = mkNode(dirHandle.name, path, parent);
+  if (depth > 24) return node;                 // paranoia against symlink loops
+  const subs = [];
+  try {
+    for await (const h of dirHandle.values()){
+      if (h.kind === 'directory'){
+        subs.push(h);
+      } else if (isVideoFile(h.name)){
+        let size = null, file = null;
+        try { file = await h.getFile(); size = file.size; } catch(e){}
+        node.videos.push(mkVideo(h.name, path + '/' + h.name, size, file, h));
+        bump();
+      }
+    }
+  } catch(e){ /* unreadable folder — skip it */ }
+
+  for (const h of subs){
+    const child = await scanHandle(h, path + '/' + h.name, node, bump, depth + 1);
+    node.dirs.push(child);
+  }
+  return node;
+}
+
+function buildTreeFromFileList(files){
+  const vids = Array.from(files).filter(f => isVideoFile(f.name));
+  const first = vids[0] || files[0];
+  const rootName = first && first.webkitRelativePath
+    ? first.webkitRelativePath.split('/')[0] : 'Folder';
+  const root = mkNode(rootName, rootName, null);
+
+  for (const f of vids){
+    const rel = f.webkitRelativePath || f.name;
+    const parts = rel.split('/');
+    let node = root;
+    for (let i = 1; i < parts.length - 1; i++){
+      let child = node.dirs.find(d => d.name === parts[i]);
+      if (!child){
+        child = mkNode(parts[i], node.path + '/' + parts[i], node);
+        node.dirs.push(child);
+      }
+      node = child;
+    }
+    node.videos.push(mkVideo(f.name, rel, f.size, f, null));
+  }
+  return root;
+}
+
+function pruneAndCount(node){
+  node.dirs = node.dirs.filter(d => pruneAndCount(d) > 0);
+  node.videos.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+  node.dirs.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+  node.total = node.videos.length + node.dirs.reduce((s,d) => s + d.total, 0);
+  return node.total;
+}
+
+function finishScan(root, label){
+  pruneAndCount(root);
+  treeRoot = root;
+  selNode = root;
+  hideScanning();
+  $('#rootPath').textContent = label + '  —  ' + root.total + ' video' + (root.total === 1 ? '' : 's');
+  renderTree();
+  renderContent();
+  if (root.total === 0){
+    $('#content').innerHTML =
+      '<div class="empty"><h2>No videos found</h2><p>Nothing with a .mp4 .mkv .webm .mov or .m4v extension in that folder tree.</p></div>';
+  }
+}
+
+/* =======================================================================
+   3. TREE + CONTENT RENDERING
+   ======================================================================= */
+function renderTree(){
+  const host = $('#tree');
+  host.innerHTML = '';
+  if (!treeRoot) return;
+  host.appendChild(treeLevel([treeRoot], 0));
+}
+
+function treeLevel(nodes, depth){
+  const ul = ce('ul');
+  for (const n of nodes){
+    const li = ce('li');
+    const row = ce('div', 'trow' + (n === selNode ? ' sel' : ''));
+    row.style.paddingLeft = (depth * 14 + 6) + 'px';
+
+    const tw = ce('span', 'twisty' + (n.dirs.length ? (n.expanded ? ' open' : '') : ' leaf'), '▶');
+    tw.addEventListener('click', e => {
+      e.stopPropagation();
+      n.expanded = !n.expanded;
+      renderTree();
+    });
+
+    row.appendChild(tw);
+    row.appendChild(ce('span', null, n.expanded && n.dirs.length ? '📂' : '📁'));
+    row.appendChild(ce('span', 'tname', n.name));
+    row.appendChild(ce('span', 'tcount', String(n.total)));
+    row.title = n.path;
+    row.addEventListener('click', () => {
+      selNode = n;
+      if (n.dirs.length) n.expanded = true;
+      renderTree();
+      renderContent();
+    });
+
+    li.appendChild(row);
+    if (n.expanded && n.dirs.length) li.appendChild(treeLevel(n.dirs, depth + 1));
+    ul.appendChild(li);
+  }
+  return ul;
+}
+
+function collectVideos(node, deep){
+  if (!deep) return node.videos.slice();
+  const out = [];
+  (function walk(n){ out.push(...n.videos); n.dirs.forEach(walk); })(node);
+  return out;
+}
+
+let observer = null;
+function renderContent(){
+  if (!selNode) return;
+  const host = $('#content');
+  host.innerHTML = '';
+  if (observer){ observer.disconnect(); observer = null; }
+
+  shownVideos = collectVideos(selNode, recursive);
+  if (recursive) shownVideos.sort((a,b) => a.path.localeCompare(b.path, undefined, {numeric:true}));
+
+  const crumb = ce('div','crumb');
+  crumb.appendChild(ce('b', null, selNode.path));
+  crumb.appendChild(ce('span', null, shownVideos.length + ' video' + (shownVideos.length === 1 ? '' : 's')));
+  host.appendChild(crumb);
+
+  if (!shownVideos.length){
+    host.appendChild(Object.assign(ce('div','empty'),
+      { innerHTML: '<p>No videos directly in this folder.</p><p>Tick <b>Include subfolders</b> or pick another folder.</p>' }));
+    return;
+  }
+
+  host.appendChild(viewMode === 'list' ? buildList(shownVideos) : buildGrid(shownVideos));
+
+  observer = new IntersectionObserver(entries => {
+    for (const e of entries){
+      if (!e.isIntersecting) continue;
+      observer.unobserve(e.target);
+      const v = byId.get(e.target.dataset.id);
+      if (v) queueProbe(v, viewMode === 'grid');
+    }
+  }, { root: host, rootMargin: '300px' });
+
+  host.querySelectorAll('[data-id]').forEach(el => observer.observe(el));
+}
+
+function modeTagFor(v){
+  const m = getOverride(v) || (v.probed ? detectMode(v.name, v.w, v.h) : null);
+  if (!m) return null;
+  const t = ce('span', 'tag' + (m === 'flat' ? ' flat' : ''), MODE_LABEL[m]);
+  return t;
+}
+
+function buildList(vids){
+  const wrap = ce('div');
+  const head = ce('div','lhead');
+  ['', 'Name', 'Mode', 'Size', 'Length'].forEach((h,i) => {
+    const c = ce('div', i >= 3 ? 'num' : null, h);
+    head.appendChild(c);
+  });
+  wrap.appendChild(head);
+
+  for (const v of vids){
+    const row = ce('div','lrow');
+    row.dataset.id = v.id;
+    row.appendChild(ce('div','ico','▶'));
+    const nm = ce('div','nm', recursive ? v.path : v.name);
+    nm.title = v.path;
+    row.appendChild(nm);
+    const tagCell = ce('div','tagcell');
+    const t = modeTagFor(v); if (t) tagCell.appendChild(t);
+    row.appendChild(tagCell);
+    row.appendChild(ce('div','num sizecell', fmtSize(v.size)));
+    row.appendChild(ce('div','num durcell', v.probed ? fmtTime(v.duration) : (v.failed ? 'n/a' : '…')));
+    hookItem(row, v);
+    wrap.appendChild(row);
+  }
+  return wrap;
+}
+
+function buildGrid(vids){
+  const g = ce('div','grid');
+  for (const v of vids){
+    const card = ce('div','card');
+    card.dataset.id = v.id;
+    const th = ce('div','thumb');
+    if (v.thumb){
+      const img = ce('img'); img.src = v.thumb; img.alt = ''; th.appendChild(img);
+    } else {
+      th.appendChild(ce('span', 'ph', '🎞'));
+    }
+    const t = modeTagFor(v); if (t) th.appendChild(t);
+    th.appendChild(ce('span','dur', v.probed ? fmtTime(v.duration) : (v.failed ? 'n/a' : '…')));
+    card.appendChild(th);
+    const meta = ce('div','cmeta');
+    const nm = ce('div','nm', v.name); nm.title = v.path;
+    meta.appendChild(nm);
+    meta.appendChild(ce('div','sub', fmtSize(v.size)));
+    card.appendChild(meta);
+    hookItem(card, v);
+    g.appendChild(card);
+  }
+  return g;
+}
+
+function hookItem(el, v){
+  el.addEventListener('click', () => {
+    selVideo = v;
+    document.querySelectorAll('.lrow.sel,.card.sel').forEach(x => x.classList.remove('sel'));
+    el.classList.add('sel');
+  });
+  el.addEventListener('dblclick', () => openPlayer(v));
+}
+
+function refreshItem(v){
+  const el = $('#content').querySelector('[data-id="' + v.id + '"]');
+  if (!el) return;
+  const durTxt = v.probed ? fmtTime(v.duration) : (v.failed ? 'n/a' : '…');
+  if (viewMode === 'list'){
+    const d = el.querySelector('.durcell'); if (d) d.textContent = durTxt;
+    const s = el.querySelector('.sizecell'); if (s) s.textContent = fmtSize(v.size);
+    const tc = el.querySelector('.tagcell');
+    if (tc && !tc.firstChild){ const t = modeTagFor(v); if (t) tc.appendChild(t); }
+  } else {
+    const d = el.querySelector('.dur'); if (d) d.textContent = durTxt;
+    const th = el.querySelector('.thumb');
+    if (th){
+      if (v.thumb && !th.querySelector('img')){
+        const ph = th.querySelector('.ph'); if (ph) ph.remove();
+        const img = ce('img'); img.src = v.thumb; img.alt = '';
+        th.insertBefore(img, th.firstChild);
+      }
+      if (!th.querySelector('.tag')){ const t = modeTagFor(v); if (t) th.appendChild(t); }
+    }
+  }
+}
+
+/* =======================================================================
+   4. LAZY METADATA + THUMBNAILS
+   ======================================================================= */
+const probeQueue = [];
+let probeRunning = 0;
+const PROBE_PARALLEL = 2;
+
+function queueProbe(v, wantThumb){
+  if (v.failed) return;
+  if (v.probed && (!wantThumb || v.thumb || v.thumbFailed)) return;
+  if (v.probing) return;
+  probeQueue.push([v, wantThumb]);
+  pumpProbe();
+}
+function pumpProbe(){
+  while (probeRunning < PROBE_PARALLEL && probeQueue.length){
+    const [v, wantThumb] = probeQueue.shift();
+    if (v.probing) continue;
+    v.probing = true; probeRunning++;
+    probe(v, wantThumb)
+      .catch(() => { v.failed = true; })
+      .then(() => {
+        v.probing = false; probeRunning--;
+        refreshItem(v);
+        pumpProbe();
+      });
+  }
+}
+
+async function getFile(v){
+  if (v.file) return v.file;
+  if (v.handle){ v.file = await v.handle.getFile(); if (v.size == null) v.size = v.file.size; return v.file; }
+  throw new Error('no file');
+}
+
+function waitEvent(el, ev, ms){
+  return new Promise((res, rej) => {
+    const to = setTimeout(() => { cleanup(); rej(new Error('timeout ' + ev)); }, ms);
+    const ok = () => { cleanup(); res(); };
+    const bad = () => { cleanup(); rej(new Error('error ' + ev)); };
+    function cleanup(){ clearTimeout(to); el.removeEventListener(ev, ok); el.removeEventListener('error', bad); }
+    el.addEventListener(ev, ok, { once:true });
+    el.addEventListener('error', bad, { once:true });
+  });
+}
+
+async function probe(v, wantThumb){
+  const file = await getFile(v);
+  const url = URL.createObjectURL(file);
+  const el = document.createElement('video');
+  el.preload = 'metadata'; el.muted = true; el.playsInline = true; el.src = url;
+  try {
+    if (!v.probed){
+      await waitEvent(el, 'loadedmetadata', 15000);
+      v.duration = el.duration;
+      v.w = el.videoWidth; v.h = el.videoHeight;
+      v.probed = true;
+    } else {
+      await waitEvent(el, 'loadedmetadata', 15000);
+    }
+    if (wantThumb && !v.thumb){
+      const t = isFinite(el.duration) ? Math.min(Math.max(el.duration * 0.12, 0.3), 60) : 0.3;
+      el.currentTime = t;
+      await waitEvent(el, 'seeked', 15000);
+      const cw = 320, ch = Math.max(1, Math.round(cw * (el.videoHeight / el.videoWidth || 0.5625)));
+      const c = document.createElement('canvas');
+      c.width = cw; c.height = ch;
+      c.getContext('2d').drawImage(el, 0, 0, cw, ch);
+      v.thumb = c.toDataURL('image/jpeg', 0.72);
+    }
+  } catch(e){
+    if (!v.probed) v.failed = true;
+    v.thumbFailed = true;
+  } finally {
+    el.removeAttribute('src'); el.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+/* =======================================================================
+   5. PLAYER
+   ======================================================================= */
+const videoEl = $('#video');
+const stage   = $('#stage');
+const osdEl   = $('#osd');
+const seekEl  = $('#seek');
+const volEl   = $('#vol');
+
+let currentVideo = null, currentURL = null, currentMode = 'flat';
+let seeking = false;
+
+MODES.forEach(([val, lbl]) => {
+  const o = ce('option', null, lbl); o.value = val; $('#modeSel').appendChild(o);
+});
+
+async function openPlayer(v){
+  currentVideo = v;
+  $('#pTitle').textContent = v.name;
+  $('#player').classList.remove('hidden');
+  clearNote();
+
+  let file;
+  try { file = await getFile(v); }
+  catch(e){ note('Cannot read this file.'); return; }
+
+  if (currentURL) URL.revokeObjectURL(currentURL);
+  currentURL = URL.createObjectURL(file);
+  videoEl.src = currentURL;
+
+  try { await waitEvent(videoEl, 'loadedmetadata', 20000); }
+  catch(e){
+    note('Chrome cannot decode this file (' + extOf(v.name).toUpperCase() +
+         ' often needs a codec Chrome does not ship).');
+    return;
+  }
+
+  v.w = videoEl.videoWidth || v.w;
+  v.h = videoEl.videoHeight || v.h;
+  v.duration = videoEl.duration;
+  v.probed = true;
+
+  const mode = getOverride(v) || detectMode(v.name, v.w, v.h);
+  $('#modeSel').value = mode;
+  applyMode(mode);
+
+  $('#tDur').textContent = fmtTime(videoEl.duration);
+  videoEl.volume = volEl.value / 100;
+  stage.focus();
+  videoEl.play().catch(() => {});
+  wakeControls();
+}
+
+function closePlayer(){
+  teardownVR();
+  videoEl.pause();
+  videoEl.removeAttribute('src');
+  videoEl.load();
+  if (currentURL){ URL.revokeObjectURL(currentURL); currentURL = null; }
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  $('#player').classList.add('hidden');
+  currentVideo = null;
+  renderContent();                 // refresh tags / durations learned while playing
+}
+
+function note(msg){
+  clearNote();
+  const n = ce('div','note', msg); n.id = 'pNote';
+  stage.appendChild(n);
+}
+const clearNote = () => { const n = $('#pNote'); if (n) n.remove(); };
+
+function applyMode(mode){
+  currentMode = mode;
+  if (isVRMode(mode)){
+    if (window.__threeFailed || typeof THREE === 'undefined'){
+      note('three.js could not be loaded (no internet?) — playing flat.');
+      currentMode = 'flat';
+      $('#modeSel').value = 'flat';
+      teardownVR();
+      videoEl.className = 'flatv';
+      return;
+    }
+    videoEl.className = 'srconly';
+    setupVR(mode);
+  } else {
+    teardownVR();
+    videoEl.className = 'flatv';
+  }
+}
+
+/* ---------------- three.js sphere ---------------- */
+let renderer = null, scene = null, camera = null, mesh = null, texture = null, rafId = 0, ro = null;
+let lon = -90, lat = 0;      // lon -90 looks down -Z, which is where the image is centred
+
+function sphereFor(mode){
+  // SphereGeometry(radius, widthSeg, heightSeg, phiStart, phiLength, thetaStart, thetaLength)
+  // phiStart chosen so the middle of the equirect image sits straight ahead (-Z).
+  const half = mode.startsWith('180');
+  const g = half
+    ? new THREE.SphereGeometry(500, 72, 48, Math.PI, Math.PI)
+    : new THREE.SphereGeometry(500, 72, 48, Math.PI / 2, Math.PI * 2);
+  g.scale(-1, 1, 1);           // render on the inside
+  return g;
+}
+
+function setupVR(mode){
+  teardownVR();
+
+  renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.insertBefore(renderer.domElement, osdEl);
+
+  scene  = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(75, 1, 1, 1100);
+  camera.position.set(0, 0, 0);
+
+  texture = new THREE.VideoTexture(videoEl);
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  if (THREE.sRGBEncoding !== undefined) texture.encoding = THREE.sRGBEncoding;
+
+  // show one eye only
+  if (mode === '360sbs' || mode === '180sbs'){
+    texture.repeat.set(0.5, 1); texture.offset.set(0, 0);        // left half
+  } else if (mode === '360tb'){
+    texture.repeat.set(1, 0.5); texture.offset.set(0, 0.5);      // top half
+  } else {
+    texture.repeat.set(1, 1);   texture.offset.set(0, 0);
+  }
+
+  mesh = new THREE.Mesh(sphereFor(mode), new THREE.MeshBasicMaterial({ map: texture }));
+  scene.add(mesh);
+
+  lon = -90; lat = 0;
+  camera.fov = 75; camera.updateProjectionMatrix();
+
+  resizeVR();
+  ro = new ResizeObserver(resizeVR);
+  ro.observe(stage);
+
+  const loop = () => { rafId = requestAnimationFrame(loop); updateCamera(); renderer.render(scene, camera); };
+  loop();
+}
+
+function resizeVR(){
+  if (!renderer) return;
+  const w = stage.clientWidth || 1, h = stage.clientHeight || 1;
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = w + 'px';
+  renderer.domElement.style.height = h + 'px';
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+function updateCamera(){
+  lat = clamp(lat, -85, 85);
+  if (currentMode.startsWith('180')) lon = clamp(lon, -180, 0);   // don't look at the empty half
+  const phi   = THREE.MathUtils.degToRad(90 - lat);
+  const theta = THREE.MathUtils.degToRad(lon);
+  camera.lookAt(
+    500 * Math.sin(phi) * Math.cos(theta),
+    500 * Math.cos(phi),
+    500 * Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+function teardownVR(){
+  if (rafId) cancelAnimationFrame(rafId), rafId = 0;
+  if (ro){ ro.disconnect(); ro = null; }
+  if (mesh){
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    scene.remove(mesh);
+    mesh = null;
+  }
+  if (texture){ texture.dispose(); texture = null; }
+  if (renderer){
+    if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
+    renderer.dispose();
+    renderer = null;
+  }
+  scene = null; camera = null;
+}
+
+/* ---------------- look around / zoom ---------------- */
+let dragging = false, dragX = 0, dragY = 0, dragLon = 0, dragLat = 0;
+
+stage.addEventListener('pointerdown', e => {
+  if (!isVRMode(currentMode) || e.button !== 0) return;
+  if (e.target.closest('.controls')) return;
+  dragging = true; dragX = e.clientX; dragY = e.clientY; dragLon = lon; dragLat = lat;
+  if (renderer) renderer.domElement.classList.add('drag');
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', e => {
+  wakeControls();
+  if (!dragging) return;
+  lon = dragLon - (e.clientX - dragX) * 0.12;
+  lat = dragLat + (e.clientY - dragY) * 0.12;
+});
+const endDrag = e => {
+  if (!dragging) return;
+  dragging = false;
+  if (renderer) renderer.domElement.classList.remove('drag');
+  try { stage.releasePointerCapture(e.pointerId); } catch(err){}
+};
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
+
+stage.addEventListener('wheel', e => {
+  if (!isVRMode(currentMode) || !camera) return;
+  e.preventDefault();
+  camera.fov = clamp(camera.fov + e.deltaY * 0.05, 20, 110);
+  camera.updateProjectionMatrix();
+  showOSD('FOV ' + Math.round(camera.fov) + '°');
+}, { passive:false });
+
+stage.addEventListener('click', e => {
+  if (isVRMode(currentMode)) return;
+  if (e.target.closest('.controls')) return;
+  togglePlay();
+});
+
+/* =======================================================================
+   6. CONTROLS
+   ======================================================================= */
+function showOSD(txt){
+  osdEl.textContent = txt;
+  osdEl.classList.add('show');
+  clearTimeout(showOSD._t);
+  showOSD._t = setTimeout(() => osdEl.classList.remove('show'), 850);
+}
+
+let idleTimer = 0;
+function wakeControls(){
+  $('#controls').classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!videoEl.paused) $('#controls').classList.add('idle');
+  }, 2800);
+}
+
+function togglePlay(){
+  if (videoEl.paused){ videoEl.play().catch(()=>{}); showOSD('Play'); }
+  else { videoEl.pause(); showOSD('Pause'); }
+  wakeControls();
+}
+function skip(sec){
+  if (!isFinite(videoEl.duration)) return;
+  videoEl.currentTime = clamp(videoEl.currentTime + sec, 0, videoEl.duration);
+  showOSD((sec > 0 ? '+' : '') + sec + 's');
+  wakeControls();
+}
+function bumpVolume(d){
+  videoEl.muted = false;
+  videoEl.volume = clamp(videoEl.volume + d, 0, 1);
+  volEl.value = Math.round(videoEl.volume * 100);
+  showOSD('Volume ' + Math.round(videoEl.volume * 100) + '%');
+  syncMuteIcon();
+  wakeControls();
+}
+function toggleMute(){
+  videoEl.muted = !videoEl.muted;
+  showOSD(videoEl.muted ? 'Muted' : 'Unmuted');
+  syncMuteIcon();
+  wakeControls();
+}
+function toggleFullscreen(){
+  if (document.fullscreenElement){ document.exitFullscreen().catch(()=>{}); showOSD('Exit Fullscreen'); }
+  else { stage.requestFullscreen().catch(()=>{}); showOSD('Fullscreen'); }
+  wakeControls();
+}
+function syncMuteIcon(){
+  $('#btnMute').textContent = (videoEl.muted || videoEl.volume === 0) ? '🔇' : '🔊';
+}
+
+$('#btnPlay').addEventListener('click', togglePlay);
+$('#btnMute').addEventListener('click', toggleMute);
+$('#btnFs').addEventListener('click', toggleFullscreen);
+$('#btnBack').addEventListener('click', closePlayer);
+
+videoEl.addEventListener('play',  () => { $('#btnPlay').textContent = '❚❚'; wakeControls(); });
+videoEl.addEventListener('pause', () => { $('#btnPlay').textContent = '▶'; wakeControls(); });
+videoEl.addEventListener('timeupdate', () => {
+  $('#tCur').textContent = fmtTime(videoEl.currentTime);
+  if (!seeking && isFinite(videoEl.duration) && videoEl.duration > 0)
+    seekEl.value = Math.round(videoEl.currentTime / videoEl.duration * 1000);
+});
+videoEl.addEventListener('durationchange', () => { $('#tDur').textContent = fmtTime(videoEl.duration); });
+videoEl.addEventListener('volumechange', syncMuteIcon);
+
+seekEl.addEventListener('pointerdown', () => { seeking = true; });
+const endSeek = () => {
+  if (!seeking) return;
+  seeking = false;
+  if (isFinite(videoEl.duration)) videoEl.currentTime = seekEl.value / 1000 * videoEl.duration;
+  seekEl.blur();
+};
+seekEl.addEventListener('pointerup', endSeek);
+seekEl.addEventListener('change', endSeek);
+seekEl.addEventListener('input', () => {
+  if (isFinite(videoEl.duration)) $('#tCur').textContent = fmtTime(seekEl.value / 1000 * videoEl.duration);
+});
+
+volEl.addEventListener('input', () => {
+  videoEl.volume = volEl.value / 100;
+  videoEl.muted = videoEl.volume === 0;
+  syncMuteIcon();
+});
+volEl.addEventListener('pointerup', () => volEl.blur());
+
+$('#modeSel').addEventListener('change', e => {
+  const m = e.target.value;
+  if (currentVideo) setOverride(currentVideo, m);
+  applyMode(m);
+  showOSD(MODE_LABEL[m]);
+  e.target.blur();
+  stage.focus();
+});
+
+document.addEventListener('fullscreenchange', () => {
+  $('#btnFs').textContent = document.fullscreenElement ? '⤢' : '⛶';
+  resizeVR();
+});
+
+/* ---------------- keyboard (flat and VR) ---------------- */
+window.addEventListener('keydown', e => {
+  if ($('#player').classList.contains('hidden')) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const t = e.target;
+  if (t && t.tagName === 'SELECT') return;      // let the dropdown use arrows
+
+  switch (e.key){
+    case ' ': case 'Spacebar': e.preventDefault(); togglePlay(); break;
+    case 'ArrowRight': e.preventDefault(); skip(e.shiftKey ? 3 : 10); break;
+    case 'ArrowLeft':  e.preventDefault(); skip(e.shiftKey ? -3 : -10); break;
+    case 'ArrowUp':    e.preventDefault(); bumpVolume(0.05); break;
+    case 'ArrowDown':  e.preventDefault(); bumpVolume(-0.05); break;
+    case 'm': case 'M': e.preventDefault(); toggleMute(); break;
+    case 'f': case 'F': e.preventDefault(); toggleFullscreen(); break;
+    case 'Escape':
+      if (!document.fullscreenElement) closePlayer();
+      break;
+  }
+}, false);
+
+/* stop the page scrolling behind the player */
+window.addEventListener('keydown', e => {
+  if ($('#player').classList.contains('hidden')) return;
+  if ([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)
+      && e.target && e.target.tagName !== 'SELECT') e.preventDefault();
+}, { capture:true });
+
+/* =======================================================================
+   7. LIBRARY UI WIRING
+   ======================================================================= */
+$('#btnPick').addEventListener('click', pickFolder);
+
+const fallbackInput = ce('input');
+fallbackInput.type = 'file';
+fallbackInput.id = 'fileFallback';
+fallbackInput.multiple = true;
+fallbackInput.webkitdirectory = true;
+fallbackInput.style.display = 'none';
+fallbackInput.addEventListener('change', () => {
+  if (!fallbackInput.files.length) return;
+  showScanning('Scanning…');
+  setTimeout(() => {
+    const root = buildTreeFromFileList(fallbackInput.files);
+    finishScan(root, root.name);
+    fallbackInput.value = '';
+  }, 30);
+});
+document.body.appendChild(fallbackInput);
+
+$('#btnList').addEventListener('click', () => {
+  viewMode = 'list';
+  $('#btnList').classList.add('on'); $('#btnGrid').classList.remove('on');
+  renderContent();
+});
+$('#btnGrid').addEventListener('click', () => {
+  viewMode = 'grid';
+  $('#btnGrid').classList.add('on'); $('#btnList').classList.remove('on');
+  renderContent();
+});
+$('#chkRec').addEventListener('change', e => { recursive = e.target.checked; renderContent(); });
+
+if (!window.showDirectoryPicker){
+  $('#rootPath').textContent = 'File System Access API unavailable — using folder upload fallback';
+}
+</script>
+</body>
+</html>
